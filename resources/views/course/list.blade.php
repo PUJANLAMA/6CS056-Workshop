@@ -2,6 +2,7 @@
     <h1>Courses</h1>
 
     <a href="{{ route('courses.create') }}" class="btn">Create Course</a>
+    <div class="form-group"><label for="course-search">Search Courses</label><input type="search" id="course-search" placeholder="Search by course name..."></div>
 
     <table>
         <thead>
@@ -17,7 +18,7 @@
             </tr>
         </thead>
 
-        <tbody>
+        <tbody id="course-results">
             @forelse($courses as $course)
                 <tr>
                     <td>{{ $course->id }}</td>
@@ -46,4 +47,51 @@
         </tbody>
     </table>
 
+<script>
+const searchInput = document.querySelector('#course-search');
+const courseResults = document.querySelector('#course-results');
+let searchTimeout;
+let courseController = null;
+
+async function searchCourses(search) {
+    courseController?.abort();
+    courseController = new AbortController();
+    const params = new URLSearchParams({ search });
+    try {
+        const response = await fetch("{{ route('courses.search') }}?" + params, { signal: courseController.signal });
+        if (!response.ok) throw new Error('Search failed');
+        const courses = await response.json();
+        courseResults.innerHTML = courses.length
+            ? courses.map(buildTableRow).join('')
+            : '<tr><td colspan="8">No Courses Found.</td></tr>';
+    } catch (error) {
+        if (error.name === 'AbortError') return;
+        courseResults.innerHTML = '<tr><td colspan="8">Unable to load courses.</td></tr>';
+    }
+}
+
+searchInput.addEventListener('input', function() {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => searchCourses(this.value), 300);
+});
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
+    })[character]);
+}
+
+function buildTableRow(course) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+    const id = encodeURIComponent(course.id);
+    return '<tr><td>' + escapeHtml(course.id) + '</td><td>' + escapeHtml(course.name) +
+        '</td><td>' + escapeHtml(course.description) + '</td><td>' + escapeHtml(course.duration) +
+        '</td><td>' + Number(course.fee).toFixed(2) + '</td><td>' + escapeHtml(course.difficulty) +
+        '</td><td>' + escapeHtml(course.is_active) + '</td><td><a href="/courses/' + id +
+        '">View</a> <a href="/courses/' + id + '/edit">Edit</a><form action="/courses/' + id +
+        '" method="POST" class="inline-form" onsubmit="return confirm(\'Are you sure you want to delete this record?\')">' +
+        '<input type="hidden" name="_token" value="' + escapeHtml(csrfToken) +
+        '"><input type="hidden" name="_method" value="DELETE"><button type="submit" class="btn">Delete</button></form></td></tr>';
+}
+</script>
 </x-layouts.app>

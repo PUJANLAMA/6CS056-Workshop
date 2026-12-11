@@ -1,18 +1,33 @@
 <?php
 
-use App\Models\Student;
-use App\Models\Course;
-use App\Enums\Difficulty;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Enum;
-use App\Http\Controllers\StudentController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CourseController;
+use App\Http\Controllers\StudentController;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return redirect("/students/");
+// Routes available only to guests (users who are not logged in)
+Route::middleware('guest')->group(function () {
+
+    // Login
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
+
+    // Registration
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('showRegister');
+    Route::post('/register', [AuthController::class, 'register']);
 });
 
-Route::resource('students', StudentController::class);
-Route::resource('courses', CourseController::class);
+// Routes available only to authenticated users
+Route::middleware('auth')->group(function () {
+
+    // Logout
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // Courses
+    Route::get('/courses/search', [CourseController::class, 'search'])->name('courses.search');
+    Route::resource('courses', CourseController::class);
+
+    // Students
+    Route::get('/students/data', [StudentController::class, 'data'])->name('students.data');
+    Route::resource('students', StudentController::class);
+});
